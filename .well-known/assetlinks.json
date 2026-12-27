@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.hooya0207_pixel.twa",
+        "sha256_cert_fingerprints": ["0A:47:3A:0B:1A:FD:D8:10:A6:4B:16:D1:BE:81:EA:CA:39:80:BA:24:56:E3:08:62:4F:C3:99:28:7C:44:76:8D"]
+      }
+    }]
