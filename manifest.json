@@ -1,0 +1,27 @@
+{
+  "id": "./index.html",
+  "name": "학생 및 과제관리",
+  "short_name": "학생과제관리",
+  "description": "학원 반별 시간표, 과제, 보강 일정 및 단톡방 관리",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "ko",
+  "background_color": "#F6F7F9",
+  "theme_color": "#1D4ED8",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
