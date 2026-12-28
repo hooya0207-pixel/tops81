@@ -1,5 +1,5 @@
 /* 학생 및 과제관리 PWA - Service Worker (범용 빈 앱) */
-const CACHE_NAME = "class-dashboard-universal-v12";
+const CACHE_NAME = "class-dashboard-universal-v13";
 const APP_SHELL = [
   "./",
   "./index.html",

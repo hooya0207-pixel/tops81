@@ -459,6 +459,64 @@
       font-weight: 700;
     }
 
+    .school-tag {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      margin: 0;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .school-tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--card);
+      color: var(--quiet);
+      white-space: nowrap;
+      transition: transform 120ms ease-out;
+    }
+
+    .school-tag-pill.add {
+      border: 1px dashed var(--faint);
+      background: transparent;
+    }
+
+    .school-tag-pill svg {
+      width: 11px;
+      height: 11px;
+      flex: none;
+    }
+
+    .school-tag:active .school-tag-pill {
+      transform: scale(0.95);
+    }
+
+    .school-form {
+      margin: 0;
+      padding: 9px;
+      gap: 8px;
+      background: var(--card);
+    }
+
+    .school-form input[type="text"] {
+      background: var(--fill);
+      min-height: 40px;
+      padding: 8px 10px;
+      font-size: 13.5px;
+    }
+
     .stu-actions {
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -2883,6 +2941,7 @@
     let openGradeStuId = "";
     let editingGradeKey = "";
     let editingGradeStuId = "";
+    let editingSchoolStuId = "";
     let showAllHwStu = {};
     let selectedWeek = sessionStorage.getItem("cm_week") || "";
     if (!selectedWeek || !getWeeks().some(w => w.key === selectedWeek)) selectedWeek = pickDefaultWeek();
@@ -2899,6 +2958,7 @@
       currentTab = tab;
       sessionStorage.setItem("cm_tab", tab);
       pendingDeleteKey = "";
+      editingSchoolStuId = "";
       render();
     }
 
@@ -2907,6 +2967,7 @@
       sessionStorage.setItem("cm_class", cls);
       selectedExamId = sessionStorage.getItem("cm_exam_" + currentClass) || "";
       pendingDeleteKey = "";
+      editingSchoolStuId = "";
       render();
     }
 
@@ -4217,6 +4278,17 @@
         .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || String(a.key).localeCompare(String(b.key)));
     }
 
+    function getStuSchoolRaw(stu) {
+      return (stu && stu.school != null ? String(stu.school) : "").trim();
+    }
+
+    function schoolDisplayName(raw) {
+      const s = String(raw == null ? "" : raw).trim();
+      if (!s) return "";
+      if (/(중|고|초|학교)$/.test(s)) return s;
+      return s + "중";
+    }
+
     function parseGradeScore(v) {
       if (v === null || v === undefined) return null;
       const s = String(v).trim();
@@ -4398,13 +4470,6 @@
       let seedHtml = "";
       if (placement || schoolRows.length) {
         const pinfo = parsePlacementMemo(placement ? placement.memo : "");
-        if (!pinfo.school) {
-          for (let i = 0; i < placements.length; i++) {
-            const pi = parsePlacementMemo(placements[i].memo);
-            if (pi.school) { pinfo.school = pi.school; break; }
-          }
-        }
-        const top = pinfo.school ? `<div class="gr-top"><span class="tag blue">학교 ${esc(pinfo.school)}</span></div>` : "";
 
         let placementHtml;
         if (placement) {
@@ -4437,10 +4502,10 @@
         const cellHtml = schoolCells.map(({ title, rec }) => {
           const label = grShortLabel(title);
           if (!rec) {
-            return `<button type="button" class="gr-exam gr-exam-btn" data-add-grade-title="${esc(title)}" data-grade-stu="${esc(stu.id)}" title="${esc(title)} 점수 넣기">
+            return `<div class="gr-exam">
               <span class="gr-exam-name">${esc(label)}</span>
               <strong class="gr-exam-score off">–</strong>
-            </button>`;
+            </div>`;
           }
           const isEditing = editingKey === rec.key;
           if (rec.num !== null) schoolScores.push(rec.num);
@@ -4465,25 +4530,20 @@
             ${schoolDeltaVal === null || schoolDeltaVal === 0 ? "" : `<div class="gr-summary only-delta">${grDeltaHtml(schoolDelta, "직전 학교시험 대비")}</div>`}
             ${editingSchool ? gradeEditFormHtml(stu, editingSchool) : ""}
           </div>`;
-        seedHtml = top + placementHtml + schoolExamHtml;
-      } else {
-        seedHtml = `<div class="gr-empty caption">아직 등록된 배치고사·학교시험 성적이 없어요. 아래에서 월말평가나 추가 시험을 직접 넣어 보세요.</div>`;
+        seedHtml = placementHtml + schoolExamHtml;
+      } else if (!customs.length) {
+        seedHtml = `<div class="gr-empty caption">아직 연결된 성적이 없어요. 백업 복원으로 성적을 넣을 수 있어요.</div>`;
       }
 
-      const entriesHtml = customs.length ? customs.map(en => {
-        if (editingKey === en.key) return gradeEditFormHtml(stu, en);
+      const entriesHtml = customs.map(en => {
         const sub = `${en.num === null ? "점수 없음" : grFmtScore(en.num) + "점"}${en.memo ? " · " + en.memo : ""}`;
         return `<div class="gr-entry">
           <div class="gr-entry-info">
             <strong>${esc(en.title)}</strong>
             <span class="gr-entry-sub">${esc(sub)}</span>
           </div>
-          <div class="gr-entry-actions">
-            <button type="button" class="btn sm" data-edit-grade="${esc(en.key)}" data-grade-stu="${esc(stu.id)}">수정</button>
-            <button type="button" class="btn danger sm" data-del-grade="${esc(en.key)}">삭제</button>
-          </div>
         </div>`;
-      }).join("") : `<div class="caption">직접 입력한 시험이 없어요.</div>`;
+      }).join("");
 
       const customVals = customs.filter(x => x.num !== null).map(x => x.num);
       const customDelta = grDeltaOf(customVals);
@@ -4493,42 +4553,19 @@
           ${customDelta === null ? "" : grDeltaHtml(customDelta, "직전 입력 시험 대비")}
         </div>` : "";
 
-      const basePresets = ["월말평가", "배치고사", "학교시험"];
-      const presetTitles = basePresets.concat(slots.filter(s => basePresets.indexOf(s) < 0));
+      const customBlock = customs.length ? `
+          <div class="gr-block">
+            <div class="gr-block-head">
+              <span class="gr-block-title">월말평가 · 추가 시험</span>
+            </div>
+            <div class="gr-entries">${entriesHtml}</div>
+            ${customSummary}
+          </div>` : "";
 
       return `
         <div class="stu-panel gr-panel">
           ${seedHtml}
-          <div class="gr-block">
-            <div class="gr-block-head">
-              <span class="gr-block-title">월말평가 · 추가 시험</span>
-              <span class="gr-sub">직접 입력</span>
-            </div>
-            <div class="gr-entries">${entriesHtml}</div>
-            ${customSummary}
-            <form class="inline-form gr-form" data-grade-form="${esc(stu.id)}">
-              <div class="field-grid">
-                <div class="field full">
-                  <label>회차명</label>
-                  <input type="text" name="title" list="stugradeTitlePresets" placeholder="예: 1월 월말평가 / 추가 시험" required autocomplete="off">
-                </div>
-                <div class="field">
-                  <label>점수 (소수점 가능)</label>
-                  <input type="number" name="score" step="0.1" inputmode="decimal" min="0" max="100" placeholder="비우면 평균 제외">
-                </div>
-                <div class="field">
-                  <label>메모 (선택)</label>
-                  <input type="text" name="memo" placeholder="예: 독감 결시 / 2등급">
-                </div>
-              </div>
-              <datalist id="stugradeTitlePresets">
-                ${presetTitles.map(t => `<option value="${esc(t)}"></option>`).join("")}
-              </datalist>
-              <div class="row-actions">
-                <button type="submit" class="btn primary sm" style="min-height:36px;">시험 추가</button>
-              </div>
-            </form>
-          </div>
+          ${customBlock}
         </div>`;
     }
 
@@ -4672,18 +4709,38 @@
 
         const gradePanel = isGradeOpen ? buildGradePanelHtml(stu, grades) : "";
 
+        const schoolRaw = getStuSchoolRaw(stu);
+        const schoolLabel = schoolDisplayName(schoolRaw);
+        const isSchoolEditing = editingSchoolStuId === stu.id;
+        const schoolTagHtml = schoolLabel
+          ? `<button type="button" class="school-tag" data-edit-school="${esc(stu.id)}" title="눌러서 학교 이름 수정" aria-label="${esc(stu.name)} 학교 ${esc(schoolLabel)}, 눌러서 수정"><span class="school-tag-pill">${esc(schoolLabel)}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg></span></button>`
+          : `<button type="button" class="school-tag" data-edit-school="${esc(stu.id)}" title="눌러서 학교 이름 입력" aria-label="${esc(stu.name)} 학교 이름 입력"><span class="school-tag-pill add">+ 학교</span></button>`;
+        const schoolEditorHtml = isSchoolEditing ? `
+          <form class="inline-form school-form" data-school-form="${esc(stu.id)}">
+            <div class="field">
+              <label>학교 이름 <span class="caption">(뒤에 中 자동 — 가람 → 가람중)</span></label>
+              <input type="text" name="school" value="${esc(schoolRaw)}" placeholder="예: 가람" autocomplete="off">
+            </div>
+            <div class="row-actions">
+              <button type="button" class="btn sm" style="min-height:36px;" data-cancel-school="${esc(stu.id)}">취소</button>
+              <button type="submit" class="btn primary sm" style="min-height:36px;">저장</button>
+            </div>
+          </form>` : "";
+
         const delKey = `stu:${currentClass}:${stu.id}`;
         return `
           <div class="stu-card">
             <div class="stu-head">
               <div class="stu-title-group">
                 <span class="stu-name">${esc(stu.name)}</span>
+                ${schoolTagHtml}
                 ${makeups.length ? `<span class="tag blue">보강 ${makeups.length}</span>` : ""}
                 ${undoneSlots.length ? `<span class="tag" style="background:var(--red-bg);color:var(--red);">미제출 ${undoneSlots.length}</span>` : ""}
                 ${indHwUndone ? `<span class="tag" style="background:var(--amber-bg);color:var(--amber);">개인 ${indHwUndone}</span>` : ""}
               </div>
               <button type="button" class="btn danger sm" style="min-height:34px;padding:0 9px;font-size:12px;" data-del-stu="${esc(delKey)}">${pendingDeleteKey === delKey ? "정말 삭제" : "삭제"}</button>
             </div>
+            ${schoolEditorHtml}
             <div class="stu-actions">
               <button type="button" class="stu-toggle-btn ${isMakeupOpen ? "active" : (makeups.length ? "has-makeup" : "")}" data-toggle-makeup="${esc(stu.id)}">보강 일정${makeups.length ? ` (${makeups.length})` : ""}</button>
               <button type="button" class="stu-toggle-btn ${isHwOpen ? "active" : (undoneSlots.length ? "warn" : "")}" data-toggle-hw="${esc(stu.id)}">미제출 과제${undoneSlots.length ? ` (${undoneSlots.length})` : ""}</button>
@@ -4743,6 +4800,43 @@
           lsDel(k);
           pendingDeleteKey = "";
           showToast("학생을 삭제했어요");
+          render();
+        };
+      });
+
+      area.querySelectorAll("[data-edit-school]").forEach(btn => {
+        btn.onclick = () => {
+          const sid = btn.dataset.editSchool;
+          editingSchoolStuId = editingSchoolStuId === sid ? "" : sid;
+          render();
+        };
+      });
+
+      area.querySelectorAll("[data-cancel-school]").forEach(btn => {
+        btn.onclick = () => {
+          editingSchoolStuId = "";
+          render();
+        };
+      });
+
+      area.querySelectorAll("[data-school-form]").forEach(form => {
+        form.onsubmit = e => {
+          e.preventDefault();
+          const stuId = form.dataset.schoolForm;
+          const inp = form.querySelector('input[name="school"]');
+          const val = inp ? String(inp.value || "").trim() : "";
+          const key = `stu:${currentClass}:${stuId}`;
+          const rec = lsGet(key, null);
+          if (!rec || typeof rec !== "object") {
+            showToast("학생 정보를 찾지 못했어요");
+            editingSchoolStuId = "";
+            render();
+            return;
+          }
+          rec.school = val;
+          lsSet(key, rec);
+          editingSchoolStuId = "";
+          showToast(val ? `${schoolDisplayName(val)} 학교 이름을 저장했어요` : "학교 이름을 비웠어요");
           render();
         };
       });
@@ -4905,22 +4999,6 @@
         };
       });
 
-      area.querySelectorAll("[data-grade-form]").forEach(form => {
-        form.onsubmit = e => {
-          e.preventDefault();
-          const stuId = form.dataset.gradeForm;
-          const data = readGradeForm(form);
-          if (data.error) {
-            showToast(data.error);
-            return;
-          }
-          const gid = uid();
-          lsSet(`stugrade:${currentClass}:${stuId}:${gid}`, { id: gid, title: data.title, score: data.score, memo: data.memo, createdAt: Date.now() });
-          showToast("성적을 추가했어요");
-          render();
-        };
-      });
-
       area.querySelectorAll("[data-grade-edit-form]").forEach(form => {
         form.onsubmit = e => {
           e.preventDefault();
@@ -4955,27 +5033,6 @@
           editingGradeKey = btn.dataset.editGrade;
           editingGradeStuId = btn.dataset.gradeStu;
           render();
-        };
-      });
-
-      area.querySelectorAll("[data-add-grade-title]").forEach(btn => {
-        btn.onclick = () => {
-          const stuId = btn.dataset.gradeStu;
-          const title = btn.dataset.addGradeTitle || "";
-          if (editingGradeKey || editingGradeStuId) {
-            editingGradeKey = "";
-            editingGradeStuId = "";
-            render();
-          }
-          const f = area.querySelector(`[data-grade-form="${stuId}"]`);
-          if (f) {
-            const inp = f.querySelector('input[name="title"]');
-            if (inp) {
-              inp.value = title;
-              if (inp.focus) inp.focus();
-            }
-          }
-          showToast(`"${title}" 점수를 아래 시험 추가 칸에 넣어 주세요`);
         };
       });
 
